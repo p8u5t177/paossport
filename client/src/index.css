@@ -578,11 +578,54 @@ h1, h2 { font-family: var(--serif); font-weight: 500; letter-spacing: -.035em; }
 .post-story.rich-story h3 { font-size: 1.02rem; }
 .post-story strong,
 .post-story b { font-family: inherit; font-size: inherit; }
+.feed-story {
+  position: relative;
+  width: 100%;
+  --feed-story-line: calc(.92rem * 1.55);
+  --feed-story-lines: 5;
+}
+.feed-story-clip,
+.feed-story-body { width: 100%; }
+.feed-story-clip { position: relative; }
+.feed-story-limited .feed-story-clip {
+  max-height: calc(var(--feed-story-line) * var(--feed-story-lines));
+  overflow: hidden;
+}
+.feed-story-overflow .feed-story-clip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--feed-story-line) * 1.35);
+  background: linear-gradient(to bottom, transparent, var(--card));
+  pointer-events: none;
+}
+.feed-story-more {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin: 4px 0 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: .82rem;
+  font-weight: 650;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.feed-story-more:hover { color: var(--ink); }
+.post-copy-links { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.post-copy-links .quiet-link { margin-top: 9px; }
 .quiet-link { display: inline-block; margin-top: 9px; color: var(--ink-soft); font-size: .68rem; text-decoration: underline; text-underline-offset: 3px; }
 
 .detail-page { min-height: 100svh; background: var(--card); padding-bottom: 48px; }
 .detail-nav { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: max(8px, env(safe-area-inset-top)) 14px 8px; background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); }
 .detail-nav a { display: flex; align-items: center; gap: 4px; font-size: .8rem; }
+.detail-nav-actions { display: flex; align-items: center; gap: 2px; }
+.detail-nav-edit { padding: 8px 10px; color: var(--moss-dark); font-weight: 650; }
 .detail-nav button { border: 0; background: none; padding: 8px; }
 .detail-copy { padding: 24px 20px; }
 .detail-copy h1 { font-size: clamp(2.2rem, 10vw, 4rem); line-height: 1; margin-top: 8px; }

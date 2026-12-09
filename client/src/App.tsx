@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -190,6 +191,72 @@ function PostStory({ post, className }: { post: Post; className?: string }) {
   return <p className={className}>{post.caption}</p>;
 }
 
+function FeedPostStory({ post }: { post: Post }) {
+  const html = resolveStoryHtml(post);
+  const caption = post.caption.trim();
+  const hasStory = Boolean(html || caption);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const clipRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  useLayoutEffect(() => {
+    const clip = clipRef.current;
+    const body = bodyRef.current;
+    if (!clip || !body || expanded || !hasStory) return;
+
+    const measure = () => {
+      setOverflows(body.scrollHeight > clip.clientHeight + 1);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [html, caption, expanded, hasStory]);
+
+  if (!hasStory) return null;
+
+  const clamped = !expanded;
+  const showMore = clamped && overflows;
+
+  const collapse = () => {
+    const root = rootRef.current;
+    setExpanded(false);
+    requestAnimationFrame(() => {
+      root?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={`feed-story${clamped ? " feed-story-limited" : ""}${showMore ? " feed-story-overflow" : ""}`}
+    >
+      <div ref={clipRef} className="feed-story-clip">
+        <div ref={bodyRef} className="feed-story-body">
+          {html ? (
+            <StoryHtml html={html} className="post-story rich-story" />
+          ) : (
+            <p className="post-story">{caption}</p>
+          )}
+        </div>
+      </div>
+      {showMore && (
+        <button type="button" className="feed-story-more" aria-expanded={false} onClick={() => setExpanded(true)}>
+          more
+        </button>
+      )}
+      {expanded && (
+        <button type="button" className="feed-story-more" aria-expanded={true} onClick={collapse}>
+          less
+        </button>
+      )}
+    </div>
+  );
+}
+
 type AdminChapter = { id: string; slug: string; title: string; tripId: string };
 type AdminTrip = {
   id: string;
@@ -269,7 +336,7 @@ function storyShortTitle(post: Post) {
   const plain = storyHtmlToPlainText(post.contentHtml || post.caption);
   const words = plain.split(/\s+/).filter(Boolean).slice(0, 5).join(" ");
   if (words) return words;
-  return new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(new Date(post.takenAt));
+  return new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(new Date(post.publishedAt));
 }
 
 function storyThumbnail(post: Post) {
@@ -1638,7 +1705,7 @@ function PostCard({
         </div>
         <div className="post-header-aside">
           {grouping && <span className="journey-grouping">{grouping}</span>}
-          <time>{formatDate(post.takenAt)}</time>
+          <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
         </div>
       </header>
       {post.isDraft && <p className="draft-pill">Draft — not on live site</p>}
@@ -1646,9 +1713,14 @@ function PostCard({
       <div className="post-copy">
         <div className="post-copy-text">
           <strong>{profile.username}</strong>
-          <PostStory post={post} className="post-story rich-story" />
+          <FeedPostStory post={post} />
         </div>
-        <Link className="quiet-link" to={`${site.postBase}/${post.slug}`}>View journal</Link>
+        <div className="post-copy-links">
+          <Link className="quiet-link" to={`${site.postBase}/${post.slug}`}>View journal</Link>
+          {site.preview && (
+            <Link className="quiet-link" to={`/admin/posts/${post.slug}/edit`}>Edit</Link>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -1841,15 +1913,20 @@ function JournalFeed({ site }: { site: SiteMode }) {
 
   const load = async () => {
     try {
-      const [profileData, postsData, tripsData] = await Promise.all([
+      const [profileData, postsData] = await Promise.all([
         api<Profile>("/api/profile"),
         api<{ posts: Post[] }>(`${site.postsListUrl}?limit=50`),
-        api<FeedCatalog>(site.tripsListUrl),
       ]);
       setProfile(profileData);
       setPosts(postsData.posts);
-      setCatalog({ albums: tripsData.albums ?? [], trips: tripsData.trips ?? [] });
       setError("");
+      let tripsData: FeedCatalog = { albums: [], trips: [] };
+      try {
+        tripsData = await api<FeedCatalog>(site.tripsListUrl);
+      } catch (tripErr) {
+        console.warn("Trip catalog request failed; showing feed without trip browsing.", tripErr);
+      }
+      setCatalog({ albums: tripsData.albums ?? [], trips: tripsData.trips ?? [] });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {
@@ -2226,14 +2303,19 @@ function JourneyDetail({ site }: { site: SiteMode }) {
       {post.isDraft && <p className="draft-pill detail-draft-pill">Draft — not visible on the live site until you publish</p>}
       <nav className="detail-nav">
         <Link to={journalHome}><Icon name="arrow" /> <span>Journal</span></Link>
-        <button onClick={() => navigator.share?.({ title: post.location?.name, url: location.href })}>
-          <Icon name="share" />
-        </button>
+        <div className="detail-nav-actions">
+          {site.preview && (
+            <Link className="detail-nav-edit" to={`/admin/posts/${post.slug}/edit`}>Edit</Link>
+          )}
+          <button onClick={() => navigator.share?.({ title: post.location?.name, url: location.href })}>
+            <Icon name="share" />
+          </button>
+        </div>
       </nav>
       <div className="detail-layout">
         <Carousel images={post.images} />
         <div className="detail-copy">
-          <p className="eyebrow">{formatDate(post.takenAt)}</p>
+          <p className="eyebrow">{formatDate(post.publishedAt)}</p>
           {grouping && <p className="journey-grouping detail-grouping">{grouping}</p>}
           <h1>{post.location?.name || "A place worth remembering"}</h1>
           <PostStory post={post} className="detail-caption rich-story" />
@@ -2304,6 +2386,7 @@ type AdminPost = {
   slug: string;
   caption: string;
   takenAt: string;
+  publishedAt: string;
   placeName: string | null;
   isDraft: boolean;
   thumbnail?: string;
@@ -3305,7 +3388,7 @@ function AdminDashboard() {
               <div>
                 <strong>{post.placeName || "Untitled journal"}</strong>
                 {post.isDraft ? <span className="status-pill status-draft">Preview only</span> : <span className="status-pill status-live">Live</span>}
-                <span>{formatDate(post.takenAt)}</span>
+                <span>{formatDate(post.publishedAt)}</span>
                 {(post.tripTitle || post.chapterTitle) && (
                   <span className="admin-post-grouping">
                     {[post.tripTitle, post.chapterTitle].filter(Boolean).join(" · ")}

@@ -30,7 +30,7 @@ To exercise the same SQLite-backed content as [test](https://test-paooffline.wan
 npm run dev:test
 ```
 
-Or set `DEV_API_ORIGIN=https://test-paooffline.wanderlustportal.com` in `.env` and run only the client (`npm run dev -w client`). Vite forwards `/api` and `/media` to that host. Admin login is checked against the **test** server’s `ADMIN_SECRET` — your local value must match Coolify’s, or you’ll get “Invalid secret”. Use `http://localhost:3848` for admin (not a LAN IP) so the session cookie is accepted. Restart Vite after changing `.env`.
+Or run only the client with an explicit origin: `DEV_API_ORIGIN=https://test-paooffline.wanderlustportal.com npm run dev -w client` (same as `npm run dev:test`). Vite forwards `/api` and `/media` to that host. Admin login is checked against the **test** server’s `ADMIN_SECRET` — your local value must match Coolify’s, or you’ll get “Invalid secret”. Use `http://localhost:3848` for admin (not a LAN IP) so the session cookie is accepted. `DEV_API_ORIGIN` in `.env` is **not** used by Vite so a normal `npm run dev` always talks to the local API.
 
 The admin studio is at `/admin`. Set `ADMIN_SECRET` before starting the app; without it, the public journal still works but admin login remains disabled.
 

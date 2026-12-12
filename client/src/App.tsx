@@ -340,15 +340,15 @@ function storyShortTitle(post: Post) {
 }
 
 function storyThumbnail(post: Post) {
+  const cover = post.images[0];
+  if (cover?.url) {
+    return { type: "photo" as const, url: imageFeedSrc(cover), alt: cover.alt || storyShortTitle(post) };
+  }
   const lat = post.location?.lat;
   const lng = post.location?.lng;
   if (lat != null && lng != null) {
     const mapUrl = `https://staticmap.openstreetmap.de/staticmap.php?center=${lat},${lng}&zoom=12&size=160x160&maptype=mapnik&markers=${lat},${lng},lightblue1`;
     return { type: "map" as const, url: mapUrl, alt: post.location?.name || "Map" };
-  }
-  const cover = post.images[0];
-  if (cover?.url) {
-    return { type: "photo" as const, url: cover.url, alt: cover.alt || storyShortTitle(post) };
   }
   return null;
 }
